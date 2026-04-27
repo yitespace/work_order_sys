@@ -6,7 +6,7 @@
         <div class="banner-icon">
           <el-icon :size="80"><Document /></el-icon>
         </div>
-        <h1 class="banner-title">工单管理系统</h1>
+        <h1 class="banner-title">盛富和工单运维系统</h1>
         <p class="banner-desc">高效、专业、便捷的运维工单管理平台</p>
         <div class="banner-features">
           <div class="feature-item">
@@ -68,10 +68,7 @@
           </el-form-item>
 
           <el-form-item>
-            <div class="form-options">
-              <el-checkbox>记住密码</el-checkbox>
-              <el-link type="primary" :underline="false">忘记密码？</el-link>
-            </div>
+            <el-checkbox>记住密码</el-checkbox>
           </el-form-item>
 
           <el-form-item>
@@ -86,29 +83,11 @@
             </el-button>
           </el-form-item>
         </el-form>
-
-        <div class="form-tips">
-          <el-alert
-            title="默认账号"
-            type="info"
-            :closable="false"
-            show-icon
-          >
-            <template #default>
-              <div class="account-info">
-                <span>用户名：</span>
-                <el-tag size="small" effect="plain">admin</el-tag>
-                <span style="margin-left: 12px;">密码：</span>
-                <el-tag size="small" effect="plain">admin123</el-tag>
-              </div>
-            </template>
-          </el-alert>
-        </div>
       </div>
 
       <!-- 页脚 -->
       <div class="login-footer">
-        <p>© 2026 工单管理系统。All rights reserved.</p>
+        <p>© 2026 盛富和工单运维系统。All rights reserved.</p>
       </div>
     </div>
   </div>
@@ -316,21 +295,6 @@ const handleLogin = async () => {
   opacity: 0.9;
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
-}
-
-.form-tips {
-  margin-bottom: 24px;
-}
-
-.account-info {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.account-info .el-tag {
-  font-family: monospace;
 }
 
 /* 页脚 */

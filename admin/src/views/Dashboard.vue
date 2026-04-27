@@ -3,7 +3,7 @@
     <!-- 欢迎语 -->
     <div class="welcome-section">
       <h2>早上好，{{ userStore.userInfo?.realName || '管理员' }}！</h2>
-      <p class="welcome-text">今天也是高效工作的一天，加油！</p>
+      <p class="welcome-text">欢迎使用盛富和工单运维系统</p>
     </div>
 
     <!-- 数据统计卡片 -->
@@ -271,7 +271,7 @@ const statusList = computed(() => {
       count,
       percentage: Math.round((count / total) * 100),
       color: statusColors[status] || '#909399',
-      status: progressStatus[status] as 'success' | 'exception' | 'warning'
+      progressStatus: progressStatus[status] as 'success' | 'exception' | 'warning'
     }))
     .filter(item => item.count > 0)
 })
@@ -281,15 +281,15 @@ const loadOrderStats = async () => {
   try {
     // 获取所有工单用于统计
     const res = await getOrderList({ page: 1, limit: 100 })
-    const allOrders = res.list || []
+    const allOrders = Array.isArray(res) ? res : []
 
     // 统计各状态工单数量
     statsData.total = allOrders.length
-    statsData.pending = allOrders.filter(o => o.status === 'pending').length
-    statsData.assigned = allOrders.filter(o => o.status === 'assigned').length
-    statsData.processing = allOrders.filter(o => o.status === 'processing').length
-    statsData.completed = allOrders.filter(o => o.status === 'completed').length
-    statsData.closed = allOrders.filter(o => o.status === 'closed').length
+    statsData.pending = allOrders.filter((o: Order) => o.status === 'pending').length
+    statsData.assigned = allOrders.filter((o: Order) => o.status === 'assigned').length
+    statsData.processing = allOrders.filter((o: Order) => o.status === 'processing').length
+    statsData.completed = allOrders.filter((o: Order) => o.status === 'completed').length
+    statsData.closed = allOrders.filter((o: Order) => o.status === 'closed').length
 
     // 模拟昨日数据（实际应该从后端获取）
     yesterdayData.pending = Math.max(0, statsData.pending - Math.floor(Math.random() * 5))
@@ -304,7 +304,7 @@ const loadOrderStats = async () => {
 const loadEngineerData = async () => {
   try {
     const res = await getEngineerList()
-    engineerTotal.value = res.list?.length || 0
+    engineerTotal.value = Array.isArray(res) ? res.length : 0
 
     // 获取今日排班
     const today = new Date().toISOString().split('T')[0]
@@ -312,7 +312,7 @@ const loadEngineerData = async () => {
       start_date: today,
       end_date: today
     })
-    onDutyCount.value = scheduleRes.list?.filter(s => s.is_working === 1).length || 0
+    onDutyCount.value = Array.isArray(scheduleRes) ? scheduleRes.filter(s => s.is_working === 1).length : 0
   } catch (error) {
     console.error('加载工程师数据失败:', error)
   }
@@ -323,7 +323,7 @@ const loadRecentOrders = async () => {
   loadingOrders.value = true
   try {
     const res = await getOrderList({ page: 1, limit: 5 })
-    recentOrders.value = res.list || []
+    recentOrders.value = Array.isArray(res) ? res : []
   } catch (error) {
     console.error('加载最近工单失败:', error)
   } finally {

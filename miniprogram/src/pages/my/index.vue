@@ -11,50 +11,36 @@
           <text class="user-role">{{ userInfo?.role_name || '工程师' }}</text>
         </view>
       </view>
-      <view class="user-stats">
-        <view class="stat-item">
-          <text class="stat-value">{{ stats.pending }}</text>
-          <text class="stat-label">待处理</text>
-        </view>
-        <view class="stat-item">
-          <text class="stat-value">{{ stats.processing }}</text>
-          <text class="stat-label">处理中</text>
-        </view>
-        <view class="stat-item">
-          <text class="stat-value">{{ stats.completed }}</text>
-          <text class="stat-label">已完成</text>
-        </view>
+    </view>
+
+    <!-- 统计数据 -->
+    <view class="stats-row">
+      <view class="stat-card">
+        <text class="stat-value">{{ stats.todayPending }}</text>
+        <text class="stat-label">今日待处理</text>
+      </view>
+      <view class="stat-card">
+        <text class="stat-value">{{ stats.todayCompleted }}</text>
+        <text class="stat-label">今日已完成</text>
+      </view>
+      <view class="stat-card">
+        <text class="stat-value">{{ stats.total }}</text>
+        <text class="stat-label">累计工单</text>
       </view>
     </view>
 
     <!-- 功能菜单 -->
     <view class="menu-section">
-      <view class="menu-title">快捷功能</view>
+      <view class="menu-title">功能</view>
       <view class="menu-list">
-        <view class="menu-item" @click="goToPage('/pages/index/index?status=assigned')">
-          <view class="menu-icon">📋</view>
-          <text class="menu-text">我的工单</text>
+        <view class="menu-item" @click="goToSchedule">
+          <view class="menu-icon">📅</view>
+          <text class="menu-text">我的排班</text>
           <u-icon name="arrow-right" size="16" color="#999"></u-icon>
         </view>
-        <view class="menu-item" @click="goToPage('/pages/index/index?status=completed')">
-          <view class="menu-icon">✅</view>
-          <text class="menu-text">已完成</text>
-          <u-icon name="arrow-right" size="16" color="#999"></u-icon>
-        </view>
-      </view>
-    </view>
-
-    <view class="menu-section">
-      <view class="menu-title">其他</view>
-      <view class="menu-list">
-        <view class="menu-item" @click="contactSupport">
-          <view class="menu-icon">📞</view>
-          <text class="menu-text">联系客服</text>
-          <u-icon name="arrow-right" size="16" color="#999"></u-icon>
-        </view>
-        <view class="menu-item" @click="showAbout = true">
-          <view class="menu-icon">ℹ️</view>
-          <text class="menu-text">关于我们</text>
+        <view class="menu-item" @click="goToProfile">
+          <view class="menu-icon">👤</view>
+          <text class="menu-text">编辑个人信息</text>
           <u-icon name="arrow-right" size="16" color="#999"></u-icon>
         </view>
       </view>
@@ -64,14 +50,6 @@
     <view class="logout-section">
       <button class="logout-btn" @click="handleLogout">退出登录</button>
     </view>
-
-    <!-- 关于弹窗 -->
-    <u-modal
-      v-model="showAbout"
-      title="关于工单系统"
-      :content="'工单系统工程师端 v1.0.0\n\n为工程师提供便捷的工单处理服务'"
-      :show-cancel-button="false"
-    ></u-modal>
   </view>
 </template>
 
@@ -84,42 +62,48 @@ const userStore = useUserStore()
 const userInfo = computed(() => userStore.userInfo)
 
 const stats = reactive({
-  pending: 0,
-  processing: 0,
-  completed: 0
+  todayPending: 0,
+  todayCompleted: 0,
+  total: 0
 })
-
-const showAbout = ref(false)
 
 // 加载统计数据
 const loadStats = async () => {
-  try {
-    const res = await getOrderList({ engineer_id: userInfo.value?.id, limit: 100 })
-    const orders: Order[] = Array.isArray(res) ? res : (res as any).list || []
+  if (!userInfo.value) {
+    stats.todayPending = 0
+    stats.todayCompleted = 0
+    stats.total = 0
+    return
+  }
 
-    stats.pending = orders.filter(o => o.status === 'assigned' && o.engineer_id === userInfo.value?.id).length
-    stats.processing = orders.filter(o => o.status === 'processing').length
-    stats.completed = orders.filter(o => o.status === 'completed').length
+  try {
+    const res = await getOrderList({ engineer_id: userInfo.value.id, limit: 500 })
+    const orders: Order[] = Array.isArray(res) ? res : (res as any).list || []
+    const now = new Date()
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+
+    stats.total = orders.filter(o => o.engineer_id === userInfo.value?.id).length
+    stats.todayPending = orders.filter(o => {
+      const orderDate = new Date(o.created_at)
+      return o.engineer_id === userInfo.value?.id && o.status === 'pending' && orderDate >= todayStart
+    }).length
+    stats.todayCompleted = orders.filter(o => {
+      const orderDate = new Date(o.created_at)
+      return o.engineer_id === userInfo.value?.id && o.status === 'completed' && orderDate >= todayStart
+    }).length
   } catch (error) {
     console.error('加载统计失败:', error)
   }
 }
 
-// 跳转页面
-const goToPage = (url: string) => {
-  uni.switchTab({
-    url,
-    fail: () => {
-      uni.navigateTo({ url })
-    }
-  })
+// 跳转到排班页
+const goToSchedule = () => {
+  uni.navigateTo({ url: '/pages/schedule/index' })
 }
 
-// 联系客服
-const contactSupport = () => {
-  uni.makePhoneCall({
-    phoneNumber: '400-123-4567'
-  })
+// 跳转到个人信息编辑页
+const goToProfile = () => {
+  uni.navigateTo({ url: '/pages/profile/index' })
 }
 
 // 退出登录
@@ -130,6 +114,7 @@ const handleLogout = () => {
     success: (res) => {
       if (res.confirm) {
         userStore.logout()
+        uni.reLaunch({ url: '/pages/login/index' })
       }
     }
   })
@@ -147,16 +132,16 @@ onMounted(() => {
   padding-bottom: 24px;
 }
 
+// 用户信息卡片
 .user-card {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  padding: 24px 16px 16px;
+  padding: 24px 16px;
   margin-bottom: 12px;
 }
 
 .user-info {
   display: flex;
   align-items: center;
-  margin-bottom: 24px;
 }
 
 .avatar {
@@ -174,6 +159,13 @@ onMounted(() => {
   font-size: 28px;
   font-weight: bold;
   color: #fff;
+}
+
+.avatar-img {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  margin-right: 16px;
 }
 
 .user-detail {
@@ -194,32 +186,38 @@ onMounted(() => {
   color: rgba(255, 255, 255, 0.8);
 }
 
-.user-stats {
-  display: flex;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 12px;
-  padding: 16px;
+// 统计数据行
+.stats-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  padding: 0 16px;
+  margin-bottom: 12px;
 }
 
-.stat-item {
-  flex: 1;
+.stat-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
 .stat-value {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: bold;
-  color: #fff;
-  margin-bottom: 6px;
+  color: #409EFF;
+  margin-bottom: 8px;
 }
 
 .stat-label {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
+  color: #999;
 }
 
+// 菜单区域
 .menu-section {
   margin-bottom: 12px;
 }
@@ -256,6 +254,7 @@ onMounted(() => {
   color: #333;
 }
 
+// 退出登录按钮
 .logout-section {
   padding: 24px 16px;
 }

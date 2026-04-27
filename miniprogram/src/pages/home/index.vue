@@ -33,7 +33,7 @@
     <view class="stats-section">
       <!-- 第一行：待办事项 -->
       <view class="stats-row todo-row">
-        <view class="todo-card" @click="!userInfo && goToLogin()">
+        <view class="todo-card" @click="handleTodayPendingClick">
           <view class="todo-icon-bg urgent">
             <text class="todo-icon">⏰</text>
           </view>
@@ -42,28 +42,27 @@
             <text class="todo-label">今日待处理</text>
           </view>
           <view class="todo-arrow">
-            <text class="arrow-text">></text>
+            <text class="arrow-text">›</text>
           </view>
         </view>
-        <view class="todo-card" @click="!userInfo && goToLogin()">
-          <view class="todo-icon-bg normal">
-            <text class="todo-icon">📝</text>
+        <view class="todo-card" @click="handleTodayCompletedClick">
+          <view class="todo-icon-bg success">
+            <text class="todo-icon">✅</text>
           </view>
           <view class="todo-content">
-            <text class="todo-count">{{ stats.pending }}</text>
-            <text class="todo-label">待处理</text>
+            <text class="todo-count">{{ stats.todayCompleted }}</text>
+            <text class="todo-label">今日已完成</text>
           </view>
           <view class="todo-arrow">
-            <text class="arrow-text">></text>
+            <text class="arrow-text">›</text>
           </view>
         </view>
       </view>
 
       <!-- 第二行：时间维度统计 -->
-      <view class="time-stats-card" @click="!userInfo && goToLogin()">
+      <view class="time-stats-card">
         <view class="time-stats-header">
           <text class="time-stats-title">时间统计</text>
-          <text class="time-stats-more">查看详情 ></text>
         </view>
         <view class="time-stats-grid">
           <view class="time-stat-item">
@@ -93,7 +92,7 @@
       </view>
 
       <!-- 第三行：工作状态 -->
-      <view class="work-status-card" @click="!userInfo && goToLogin()">
+      <view class="work-status-card" @click="handleTodayPendingClick">
         <view class="status-header">
           <view class="status-title-wrap">
             <text class="status-title">工作状态</text>
@@ -155,12 +154,14 @@ const stats = reactive({
   today: 0,
   pending: 0,
   todayPending: 0,
+  todayCompleted: 0,
   completed: 0,
   processing: 0
 })
 
 const showLoginModal = ref(false)
 const currentDate = ref('')
+const todayPendingOrders = ref<Order[]>([])
 
 // 问候语
 const greeting = computed(() => {
@@ -192,6 +193,9 @@ const calculateStats = (orders: Order[]) => {
   weekStart.setDate(todayStart.getDate() - todayStart.getDay())
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
 
+  // 未完成状态列表
+  const uncompletedStatuses = ['pending', 'assigned', 'processing', 'transferred']
+
   stats.total = orders.filter(o => o.engineer_id === userInfo.value?.id).length
   stats.today = orders.filter(o => {
     if (o.engineer_id !== userInfo.value?.id) return false
@@ -209,11 +213,17 @@ const calculateStats = (orders: Order[]) => {
     return orderDate >= weekStart
   }).length
   stats.pending = orders.filter(o =>
-    o.engineer_id === userInfo.value?.id && o.status === 'assigned'
+    o.engineer_id === userInfo.value?.id && o.status === 'pending'
   ).length
   stats.todayPending = orders.filter(o => {
     if (o.engineer_id !== userInfo.value?.id) return false
-    if (o.status !== 'assigned') return false
+    if (o.status !== 'pending') return false
+    const orderDate = new Date(o.created_at)
+    return orderDate >= todayStart
+  }).length
+  stats.todayCompleted = orders.filter(o => {
+    if (o.engineer_id !== userInfo.value?.id) return false
+    if (o.status !== 'completed') return false
     const orderDate = new Date(o.created_at)
     return orderDate >= todayStart
   }).length
@@ -223,6 +233,12 @@ const calculateStats = (orders: Order[]) => {
   stats.processing = orders.filter(o =>
     o.engineer_id === userInfo.value?.id && o.status === 'processing'
   ).length
+
+  // 获取今日未完成工单列表（所有未完成状态的工单）
+  todayPendingOrders.value = orders.filter(o => {
+    if (o.engineer_id !== userInfo.value?.id) return false
+    return uncompletedStatuses.includes(o.status)
+  })
 }
 
 // 计算进度百分比
@@ -254,9 +270,40 @@ const loadStats = async () => {
   }
 }
 
+// 处理今日待处理点击
+const handleTodayPendingClick = () => {
+  if (!userInfo.value) {
+    showLoginModal.value = true
+    return
+  }
+  // 存储要切换的 tab 状态
+  uni.setStorageSync('switchTab', 'pending')
+  uni.switchTab({
+    url: '/pages/index/index'
+  })
+}
+
+// 处理今日已完成点击
+const handleTodayCompletedClick = () => {
+  if (!userInfo.value) {
+    showLoginModal.value = true
+    return
+  }
+  // 存储要切换的 tab 状态
+  uni.setStorageSync('switchTab', 'completed')
+  uni.switchTab({
+    url: '/pages/index/index'
+  })
+}
+
 // 去登录
 const goToLogin = () => {
   uni.navigateTo({ url: '/pages/login/index' })
+}
+
+// 跳转到工单详情
+const goToOrderDetail = (orderId: number) => {
+  uni.navigateTo({ url: `/pages/order-detail/index?id=${orderId}` })
 }
 
 onMounted(() => {
@@ -443,6 +490,10 @@ onPullDownRefresh(() => {
   &.normal {
     background: linear-gradient(135deg, #4dabf7 0%, #339af0 100%);
   }
+
+  &.success {
+    background: linear-gradient(135deg, #55efc4 0%, #00b894 100%);
+  }
 }
 
 .todo-icon {
@@ -469,18 +520,15 @@ onPullDownRefresh(() => {
 }
 
 .todo-arrow {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #f5f6f8;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .arrow-text {
-  font-size: 12px;
-  color: #999;
+  font-size: 20px;
+  color: #ccc;
+  font-weight: 300;
 }
 
 // 时间统计卡片
@@ -508,11 +556,6 @@ onPullDownRefresh(() => {
   font-size: 15px;
   font-weight: 600;
   color: #333;
-}
-
-.time-stats-more {
-  font-size: 12px;
-  color: #999;
 }
 
 .time-stats-grid {
@@ -669,6 +712,77 @@ onPullDownRefresh(() => {
 
   &.completed {
     background: linear-gradient(90deg, #55efc4 0%, #00b894 100%);
+  }
+}
+
+// 今日未完成工单列表
+.today-tasks-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 18px 16px;
+  margin: 12px 16px 0;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+}
+
+.today-tasks-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.today-tasks-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+}
+
+.today-tasks-count {
+  font-size: 14px;
+  color: #999;
+}
+
+.today-tasks-list {
+}
+
+.today-task-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #f0f0f0;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  .task-main {
+    flex: 1;
+  }
+
+  .task-title {
+    display: block;
+    font-size: 15px;
+    font-weight: 500;
+    color: #333;
+    margin-bottom: 6px;
+  }
+
+  .task-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .meta-item {
+    font-size: 12px;
+    color: #999;
+  }
+
+  .task-arrow {
+    font-size: 20px;
+    color: #ccc;
+    font-weight: 300;
+    padding-left: 8px;
   }
 }
 </style>

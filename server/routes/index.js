@@ -1,6 +1,7 @@
 const express = require('express');
 const authController = require('../controllers/auth');
 const roleController = require('../controllers/role');
+const customerController = require('../controllers/customer');
 const engineerController = require('../controllers/engineer');
 const orderController = require('../controllers/order');
 const scheduleController = require('../controllers/schedule');
@@ -9,11 +10,13 @@ const statsController = require('../controllers/stats');
 const router = express.Router();
 
 // ===== 认证相关 =====
-// 登录（后台管理）
+// 登录（后台管理PC端）
 router.post('/login', authController.login);
 // 获取当前用户信息
 router.get('/user', authController.getCurrentUser);
-// 工程师登录（小程序端）
+// 小程序统一登录（自动识别管理员/工程师）
+router.post('/auth/mini-login', authController.miniProgramLogin);
+// 工程师登录（小程序端，兼容保留）
 router.post('/auth/engineer-login', authController.engineerLogin);
 // 发送验证码
 router.post('/auth/send-code', authController.sendCode);
@@ -93,6 +96,8 @@ router.get('/engineers/available', orderController.getAvailableEngineers);
 router.get('/engineer/:id/orders', orderController.getEngineerOrders);
 // 工程师接单
 router.put('/orders/:id/accept', orderController.acceptOrder);
+// 工程师拒绝接单
+router.put('/orders/:id/reject', orderController.rejectOrder);
 // 工程师添加处理记录
 router.post('/orders/:id/engineer-records', orderController.engineerAddRecord);
 
@@ -113,6 +118,20 @@ router.delete('/schedules/:id', scheduleController.deleteSchedule);
 router.post('/schedules/batch-delete', scheduleController.batchDeleteSchedule);
 // 获取可用日期
 router.get('/schedules/available-dates', scheduleController.getAvailableDates);
+
+// ===== 客户管理 =====
+// 获取客户列表（分页）
+router.get('/customers', customerController.getCustomerList);
+// 获取所有客户（下拉选择框用）
+router.get('/customers/all', customerController.getAllCustomers);
+// 获取客户详情
+router.get('/customers/:id', customerController.getCustomerDetail);
+// 创建客户
+router.post('/customers', customerController.createCustomer);
+// 更新客户
+router.put('/customers/:id', customerController.updateCustomer);
+// 删除客户
+router.delete('/customers/:id', customerController.deleteCustomer);
 
 // ===== 统计分析 =====
 // 获取工单统计数据

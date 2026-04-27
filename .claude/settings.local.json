@@ -102,7 +102,12 @@
       "Bash(npm view:*)",
       "Bash(npm install:*)",
       "Bash(ls:*)",
-      "Bash(echo:*)"
+      "Bash(echo:*)",
+      "Bash(xargs -r kill)",
+      "Bash(netstat:*)",
+      "Bash(Stop-Process -Id 23756 -Force 2>/dev/null; Start-Sleep -Seconds 2; netstat -ano | findstr :3000)",
+      "Bash(kill:*)",
+      "Bash(mysql -u root -p123456 work_order_sys -e \"SELECT id, order_no, title, status, engineer_id FROM work_order ORDER BY id DESC LIMIT 10\")"
     ]
   }
 }

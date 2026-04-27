@@ -134,7 +134,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import {
@@ -180,7 +180,7 @@ const formRules: FormRules = {
 
 // 获取菜单名称
 const getMenuName = (menuId: string) => {
-  const menu = menuList.value.find(m => m.id === menuId)
+  const menu = menuList.value.find((m: Menu) => m.id === menuId)
   return menu ? menu.name : menuId
 }
 
@@ -189,7 +189,7 @@ const loadRoleList = async () => {
   loading.value = true
   try {
     const res = await getRoleList()
-    roleList.value = res.list || res.data || []
+    roleList.value = Array.isArray(res) ? res : []
   } catch (error) {
     console.error('加载角色列表失败:', error)
   } finally {
@@ -201,7 +201,7 @@ const loadRoleList = async () => {
 const loadMenuList = async () => {
   try {
     const res = await getMenuList()
-    menuList.value = res.list || res.data || []
+    menuList.value = Array.isArray(res) ? res : []
   } catch (error) {
     console.error('加载菜单列表失败:', error)
   }

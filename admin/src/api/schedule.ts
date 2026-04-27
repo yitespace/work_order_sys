@@ -38,7 +38,7 @@ export interface BatchScheduleCreateParams {
 
 // 获取排班列表
 export function getScheduleList(params?: ScheduleListParams) {
-  return get<{ list: Schedule[]; total: number }>('/schedules', params).then(res => res.data)
+  return get<{ list: Schedule[]; total: number }>('/schedules', { params })
 }
 
 // 获取排班详情
@@ -75,8 +75,8 @@ export function batchDeleteSchedule(ids: number[]) {
 export function getAvailableDates(engineer_id: number, month: string) {
   return get<{ data: Array<{ shift_date: string; shift_type: string; is_working: number }> }>(
     '/schedules/available-dates',
-    { engineer_id, month }
-  ).then(res => res.data)
+    { params: { engineer_id, month } }
+  )
 }
 
 // 班次类型标签

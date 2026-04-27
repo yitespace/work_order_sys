@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import { useUserStore } from '@/stores/user'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -48,7 +49,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'schedule',
         name: 'Schedule',
-        component: () => import('@/views/schedule/ScheduleList.vue'),
+        component: () => import('@/views/schedule/ScheduleCalendar.vue'),
         meta: { title: '排班管理' }
       },
       {
@@ -72,6 +73,12 @@ const routes: RouteRecordRaw[] = [
         ]
       },
       {
+        path: 'customers',
+        name: 'Customers',
+        component: () => import('@/views/customers/CustomerList.vue'),
+        meta: { title: '客户管理' }
+      },
+      {
         path: 'stats',
         name: 'Stats',
         component: () => import('@/views/stats/StatsView.vue'),
@@ -88,7 +95,13 @@ const router = createRouter({
 
 // 路由守卫
 router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('token')
+  const userStore = useUserStore()
+  const token = userStore.token
+
+  // 检查登录过期
+  if (token && userStore.checkExpireAndLogout()) {
+    return
+  }
 
   if (to.path !== '/login' && !token) {
     next('/login')

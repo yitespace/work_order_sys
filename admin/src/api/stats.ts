@@ -46,20 +46,20 @@ export interface StatsParams {
 
 // 获取工单统计数据
 export function getOrderStats(params?: StatsParams) {
-  return get<OrderStats>('/stats/order', params)
+  return get<OrderStats>('/stats/order', { params })
 }
 
 // 获取趋势数据
 export function getTrendStats(params?: StatsParams) {
-  return get<TrendStats>('/stats/trend', params)
+  return get<TrendStats>('/stats/trend', { params })
 }
 
 // 获取工程师工作量统计
 export function getEngineerWorkload(params?: StatsParams) {
-  return get<EngineerWorkload[]>('/stats/engineer', params)
+  return get<EngineerWorkload[]>('/stats/engineer', { params })
 }
 
 // 获取分类统计
 export function getCategoryStats(params?: StatsParams) {
-  return get<CategoryStats[]>('/stats/category', params)
+  return get<CategoryStats[]>('/stats/category', { params })
 }

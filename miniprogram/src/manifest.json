@@ -1,12 +1,12 @@
 {
   "name": "工单系统工程师端",
-  "appid": "",
+  "appid": "wxcb4d25570790ae04",
   "description": "工单系统接单工程师小程序",
   "versionName": "1.0.0",
   "versionCode": "100",
   "transformPx": false,
   "mp-weixin": {
-    "appid": "",
+    "appid": "wxcb4d25570790ae04",
     "setting": {
       "urlCheck": false,
       "es6": true,

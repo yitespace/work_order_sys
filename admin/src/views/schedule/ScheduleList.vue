@@ -355,8 +355,8 @@ const loadEngineerList = async () => {
 const handleSearch = () => {
   pagination.page = 1
   if (dateRange.value && dateRange.value.length === 2) {
-    searchForm.start_date = dateRange.value[0]
-    searchForm.end_date = dateRange.value[1]
+    searchForm.start_date = dateRange.value[0] || ''
+    searchForm.end_date = dateRange.value[1] || ''
   } else {
     searchForm.start_date = ''
     searchForm.end_date = ''
@@ -444,22 +444,22 @@ const handleBatchSubmit = async () => {
     submitting.value = true
     try {
       // 生成日期范围内的所有日期
-      const [startDate, endDate] = batchFormData.dateRange
+      const [startDate, endDate] = batchFormData.dateRange || []
       if (!startDate || !endDate) {
         ElMessage.warning('请选择日期范围')
         return
       }
 
-      const schedules: Array<{ shift_date: string; shift_type: string; is_working: number }> = []
+      const schedules: Array<{ shift_date: string; shift_type: 'morning' | 'afternoon' | 'night' | 'full'; is_working: number }> = []
       const start = new Date(startDate)
       const end = new Date(endDate)
 
       for (let d = start.getTime(); d <= end.getTime(); d += 24 * 60 * 60 * 1000) {
         const date = new Date(d)
-        const dateStr = date.toISOString().split('T')[0]
+        const dateStr = date.toISOString().split('T')[0] as string
         schedules.push({
           shift_date: dateStr,
-          shift_type: batchFormData.shift_type,
+          shift_type: batchFormData.shift_type as 'morning' | 'afternoon' | 'night' | 'full',
           is_working: batchFormData.is_working
         })
       }

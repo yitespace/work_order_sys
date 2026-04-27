@@ -6,11 +6,21 @@ onLaunch(() => {
   console.log('App Launch')
   // 检查登录状态（只获取缓存，不强制跳转）
   const userStore = useUserStore()
-  userStore.getUserInfo()
+  const expired = userStore.getUserInfo()
+  // 如果已经过期，检查后会自动退出登录并跳转到登录页
+  if (userStore.token && userStore.checkExpireAndLogout()) {
+    // 已经过期，checkExpireAndLogout 已经处理了跳转
+    return
+  }
 })
 
 onShow(() => {
   console.log('App Show')
+  // 每次显示都检查过期
+  const userStore = useUserStore()
+  if (userStore.token) {
+    userStore.checkExpireAndLogout()
+  }
 })
 
 onHide(() => {

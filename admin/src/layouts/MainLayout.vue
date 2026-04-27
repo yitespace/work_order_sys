@@ -3,8 +3,7 @@
     <!-- 侧边栏 -->
     <el-aside width="240px" class="layout-aside">
       <div class="logo">
-        <el-icon :size="28"><Document /></el-icon>
-        <h3>工单管理系统</h3>
+        <h2>盛富和工单运维系统</h2>
       </div>
 
       <el-menu
@@ -43,6 +42,13 @@
             <span>排班管理</span>
           </template>
           <el-menu-item index="/schedule">排班列表</el-menu-item>
+        </el-sub-menu>
+        <el-sub-menu index="customers">
+          <template #title>
+            <el-icon><OfficeBuilding /></el-icon>
+            <span>客户管理</span>
+          </template>
+          <el-menu-item index="/customers">客户列表</el-menu-item>
         </el-sub-menu>
         <el-sub-menu index="system">
           <template #title>
@@ -125,7 +131,8 @@ import {
   Bell,
   ArrowDown,
   SwitchButton,
-  Setting
+  Setting,
+  OfficeBuilding
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 
@@ -142,6 +149,7 @@ const currentTitle = computed(() => {
     '/engineers/list': '工程师管理 / 工程师列表',
     '/engineers/role': '工程师管理 / 角色配置',
     '/schedule': '排班管理 / 排班列表',
+    '/customers': '客户管理 / 客户列表',
     '/system/account': '系统管理 / 账号管理',
     '/system/role': '系统管理 / 角色管理',
     '/stats': '统计分析 / 统计报表'
@@ -153,7 +161,7 @@ const handleCommand = async (command: string) => {
   if (command === 'logout') {
     await ElMessageBox.confirm('确认退出登录吗？', '提示', {
       confirmButtonText: '确定',
-      cancelButtonButtonText: '取消',
+      cancelButtonText: '取消',
       type: 'warning'
     })
     userStore.logout()
@@ -180,16 +188,18 @@ const handleCommand = async (command: string) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: #fff;
 }
 
-.logo h3 {
+.logo h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 1px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  width: 100%;
+  text-align: center;
 }
 
 .side-menu {

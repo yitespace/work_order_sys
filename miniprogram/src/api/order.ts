@@ -1,4 +1,5 @@
 import request from '@/utils/request'
+import { useUserStore } from '@/stores/user'
 
 export interface Order {
   id: number
@@ -6,7 +7,9 @@ export interface Order {
   title: string
   description?: string
   priority: 'low' | 'medium' | 'high' | 'urgent'
-  status: 'pending' | 'assigned' | 'processing' | 'completed' | 'closed'
+  status: 'pending' | 'processing' | 'completed' | 'rejected' | 'transferred'
+  customer_id?: number
+  customer_name?: string
   category?: string
   engineer_id?: number
   engineer_name?: string
@@ -16,6 +19,7 @@ export interface Order {
   contact_phone?: string
   attachments?: string[]
   deadline?: string
+  start_time?: string
   completed_at?: string
   created_at: string
   updated_at: string
@@ -30,6 +34,13 @@ export interface OrderRecord {
   content: string
   attachments?: string[]
   created_at: string
+  engineer_name?: string
+}
+
+export interface Engineer {
+  id: number
+  name: string
+  role_name?: string
 }
 
 export interface OrderListParams {
@@ -51,7 +62,9 @@ export function getOrderDetail(id: number) {
 
 // 接单
 export function acceptOrder(id: number) {
-  return request.put(`/orders/${id}/status`, { status: 'processing' })
+  const userStore = useUserStore()
+  const engineerId = userStore.userInfo?.id
+  return request.put(`/orders/${id}/accept`, { engineer_id: engineerId })
 }
 
 // 完成工单
@@ -64,7 +77,25 @@ export function addOrderRecord(id: number, action: string, content: string, atta
   return request.post(`/orders/${id}/records`, { action, content, attachments })
 }
 
-// 获取我的工单（已分配的）
-export function getMyOrders(params?: OrderListParams) {
-  return request.get<Order[]>('/engineer/orders', params)
+// 获取我的工单（已分配的）- 根据工程师 ID 获取
+export function getMyOrders(engineerId: number, params?: OrderListParams) {
+  return request.get<Order[]>(`/engineer/${engineerId}/orders`, { params })
+}
+
+// 拒绝接单
+export function rejectOrder(id: number, reason: string) {
+  return request.put(`/orders/${id}/reject`, { reason })
+}
+
+// 转派工单给新工程师
+export function transferOrder(id: number, newEngineerId: number, reason?: string) {
+  return request.put(`/orders/${id}/transfer`, {
+    new_engineer_id: newEngineerId,
+    reason
+  })
+}
+
+// 获取可用工程师列表
+export function getAvailableEngineers() {
+  return request.get<Engineer[]>('/engineers/available')
 }

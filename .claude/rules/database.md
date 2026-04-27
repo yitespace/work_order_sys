@@ -12,6 +12,7 @@
 |------|------|
 | `sys_user` | 系统用户表（管理员） |
 | `sys_role` | 系统角色表 |
+| `customer` | 客户表 |
 | `engineer` | 接单工程师表 |
 | `engineer_role` | 工程师角色表 |
 | `work_order` | 工单表 |
@@ -75,18 +76,40 @@
 | 字段 | 类型 | 说明 | 约束 |
 |------|------|------|------|
 | id | INT | 工程师 ID | PRIMARY KEY, AUTO_INCREMENT |
+| user_id | INT | 关联的系统用户 ID | - |
 | name | VARCHAR(50) | 姓名 | NOT NULL |
+| username | VARCHAR(50) | 用户名（用于登录） | UNIQUE |
+| password | VARCHAR(255) | 密码（bcrypt 加密） | - |
 | phone | VARCHAR(20) | 手机号 | NOT NULL |
 | wechat_openid | VARCHAR(100) | 微信 openid | UNIQUE |
 | role_id | INT | 工程师角色 ID | - |
 | status | TINYINT | 状态：1-启用，0-禁用 | DEFAULT 1 |
+| avatar | VARCHAR(255) | 头像 URL | - |
 | skill_tags | VARCHAR(255) | 技能标签（逗号分隔） | - |
 | created_at | TIMESTAMP | 创建时间 | DEFAULT CURRENT_TIMESTAMP |
 | updated_at | TIMESTAMP | 更新时间 | ON UPDATE CURRENT_TIMESTAMP |
 
 ---
 
-### 4. engineer_role - 工程师角色表
+### 4. customer - 客户表
+
+存储客户信息。
+
+| 字段 | 类型 | 说明 | 约束 |
+|------|------|------|------|
+| id | INT | 客户 ID | PRIMARY KEY, AUTO_INCREMENT |
+| name | VARCHAR(100) | 客户名称 | NOT NULL |
+| contact_name | VARCHAR(50) | 联系人姓名 | - |
+| contact_phone | VARCHAR(20) | 联系电话 | - |
+| address | VARCHAR(255) | 客户地址 | - |
+| status | TINYINT | 状态：1-启用，0-禁用 | DEFAULT 1 |
+| remark | TEXT | 备注 | - |
+| created_at | TIMESTAMP | 创建时间 | DEFAULT CURRENT_TIMESTAMP |
+| updated_at | TIMESTAMP | 更新时间 | ON UPDATE CURRENT_TIMESTAMP |
+
+---
+
+### 5. engineer_role - 工程师角色表
 
 存储工程师的角色/等级信息。
 
@@ -108,18 +131,19 @@
 
 ---
 
-### 5. work_order - 工单表
+### 6. work_order - 工单表
 
 存储工单的基本信息和处理状态。
 
 | 字段 | 类型 | 说明 | 约束 |
 |------|------|------|------|
 | id | INT | 工单 ID | PRIMARY KEY, AUTO_INCREMENT |
+| customer_id | INT | 客户 ID | - |
 | order_no | VARCHAR(50) | 工单编号 | UNIQUE, NOT NULL |
 | title | VARCHAR(200) | 工单标题 | NOT NULL |
 | description | TEXT | 工单描述 | - |
 | priority | ENUM | 优先级：low/medium/high/urgent | DEFAULT 'medium' |
-| status | ENUM | 状态：pending/assigned/processing/completed/closed | DEFAULT 'pending' |
+| status | ENUM | 状态：pending/assigned/processing/completed/closed/rejected/transferred | DEFAULT 'pending' |
 | category | VARCHAR(50) | 工单分类 | - |
 | reporter_id | INT | 报单人 ID | - |
 | engineer_id | INT | 接单工程师 ID | - |
@@ -127,6 +151,7 @@
 | contact_name | VARCHAR(50) | 联系人 | - |
 | contact_phone | VARCHAR(20) | 联系电话 | - |
 | attachments | JSON | 附件列表 | - |
+| start_time | DATETIME | 工单开始时间 | - |
 | deadline | DATETIME | 截止时间 | - |
 | completed_at | DATETIME | 完成时间 | - |
 | created_at | TIMESTAMP | 创建时间 | DEFAULT CURRENT_TIMESTAMP |
@@ -138,6 +163,8 @@
 - `processing`: 处理中
 - `completed`: 已完成
 - `closed`: 已关闭
+- `rejected`: 已拒绝
+- `transferred`: 已转派
 
 **优先级说明**:
 - `low`: 低
@@ -147,7 +174,7 @@
 
 ---
 
-### 6. order_record - 处理记录表
+### 7. order_record - 处理记录表
 
 存储工单的处理历史和操作记录。
 
@@ -164,7 +191,7 @@
 
 ---
 
-### 7. schedule - 排班表
+### 8. schedule - 排班表
 
 存储工程师的排班信息。
 
@@ -199,6 +226,10 @@ engineer_role (1) ---- (N) engineer
     │
     └── 通过 role_id 关联
 
+customer (1) ---- (N) work_order
+    │
+    └── 通过 customer_id 关联
+
 engineer (1) ---- (N) work_order
     │
     └── 通过 engineer_id 关联
@@ -218,7 +249,17 @@ engineer (1) ---- (N) schedule
 
 - 完整初始化脚本：`server/db/init.sql`
 - 纯净建表脚本：`server/db/create_tables.sql`
+- v2.0 增量更新脚本：`server/db/v2_update.sql`
 - Windows 一键执行脚本：`server/db/init-db.bat`
+
+### v2.0 更新内容
+
+- **新增 `customer` 表** - 客户信息管理
+- **`engineer` 表新增 `avatar` 字段** - 工程师头像
+- **`work_order` 表新增**：
+  - `customer_id` - 关联客户
+  - `start_time` - 工单开始时间
+  - 状态枚举新增 `transferred` - 已转派
 
 ## 执行方式
 

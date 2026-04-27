@@ -21,6 +21,13 @@
           clearable
           @clear="handleSearch"
         />
+        <el-input
+          v-model="searchForm.customerName"
+          placeholder="搜索客户名称"
+          style="width: 200px"
+          clearable
+          @clear="handleSearch"
+        />
         <el-select
           v-model="searchForm.status"
           placeholder="工单状态"
@@ -33,6 +40,8 @@
           <el-option label="处理中" value="processing" />
           <el-option label="已完成" value="completed" />
           <el-option label="已关闭" value="closed" />
+          <el-option label="已拒绝" value="rejected" />
+          <el-option label="已转派" value="transferred" />
         </el-select>
         <el-select
           v-model="searchForm.priority"
@@ -54,31 +63,29 @@
 
       <!-- 工单表格 -->
       <el-table :data="orderList" style="width: 100%" v-loading="loading">
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="order_no" label="工单号" width="180" />
-        <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="priority" label="优先级" width="80">
+        <el-table-column prop="id" label="ID" width="60" />
+        <el-table-column prop="order_no" label="工单号" width="160" />
+        <el-table-column prop="customer_name" label="客户" width="140" />
+        <el-table-column prop="title" label="标题" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="priority" label="优先级" width="70">
           <template #default="{ row }">
             <el-tag :type="getPriorityType(row.priority)">
               {{ getPriorityLabel(row.priority) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="status" label="状态" width="80">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)">
               {{ getStatusLabel(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="engineer_name" label="工程师" width="120">
-          <template #default="{ row }">
-            {{ row.engineer_name || '未分配' }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="contact_name" label="联系人" width="120" />
-        <el-table-column prop="contact_phone" label="联系电话" width="130" />
-        <el-table-column prop="created_at" label="创建时间" width="180" />
+        <el-table-column prop="engineer_name" label="工程师" width="100" />
+        <el-table-column prop="location" label="地点" width="120" />
+        <el-table-column prop="contact_name" label="联系人" width="100" />
+        <el-table-column prop="contact_phone" label="联系电话" width="120" />
+        <el-table-column prop="created_at" label="创建时间" width="160" />
         <el-table-column label="操作" width="280" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" text size="small" @click="showDetailDialog(row)">
@@ -124,6 +131,22 @@
         :rules="formRules"
         label-width="100px"
       >
+        <el-form-item label="客户" prop="customer_id">
+          <el-select
+            v-model="formData.customer_id"
+            placeholder="请选择客户"
+            style="width: 100%"
+            clearable
+            @change="handleCustomerChange"
+          >
+            <el-option
+              v-for="customer in customerList"
+              :key="customer.id"
+              :label="customer.name"
+              :value="customer.id"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="工单标题" prop="title">
           <el-input
             v-model="formData.title"
@@ -146,31 +169,23 @@
             <el-option label="紧急" value="urgent" />
           </el-select>
         </el-form-item>
-        <el-form-item label="分类" prop="category">
-          <el-input v-model="formData.category" placeholder="请输入工单分类（可选）" />
-        </el-form-item>
-        <el-form-item label="地点" prop="location">
-          <el-input v-model="formData.location" placeholder="请输入工单地点（可选）" />
-        </el-form-item>
-        <el-form-item label="联系人" prop="contact_name">
-          <el-input v-model="formData.contact_name" placeholder="请输入联系人（可选）" />
-        </el-form-item>
-        <el-form-item label="联系电话" prop="contact_phone">
-          <el-input v-model="formData.contact_phone" placeholder="请输入联系电话（可选）" />
-        </el-form-item>
-        <el-form-item label="截止时间" prop="deadline">
+        <el-form-item label="开始时间" prop="start_time">
           <el-date-picker
-            v-model="formData.deadline"
+            v-model="formData.start_time"
             type="datetime"
-            placeholder="选择截止时间"
+            placeholder="选择开始时间"
             style="width: 100%"
             format="YYYY-MM-DD HH:mm:ss"
+            value-format="YYYY-MM-DD HH:mm:ss"
           />
+        </el-form-item>
+        <el-form-item label="工单地点" prop="location">
+          <el-input v-model="formData.location" placeholder="请输入工单地点" />
         </el-form-item>
         <el-form-item label="接单工程师" prop="engineer_id">
           <el-select
             v-model="formData.engineer_id"
-            placeholder="请选择接单工程师（可选）"
+            placeholder="请选择接单工程师"
             style="width: 100%"
             clearable
           >
@@ -181,6 +196,25 @@
               :value="eng.id"
             />
           </el-select>
+        </el-form-item>
+        <el-form-item label="联系人" prop="contact_name">
+          <el-input v-model="formData.contact_name" placeholder="自动从客户获取" readonly />
+        </el-form-item>
+        <el-form-item label="联系电话" prop="contact_phone">
+          <el-input v-model="formData.contact_phone" placeholder="自动从客户获取" readonly />
+        </el-form-item>
+        <el-form-item label="分类" prop="category">
+          <el-input v-model="formData.category" placeholder="请输入工单分类（可选）" />
+        </el-form-item>
+        <el-form-item label="截止时间" prop="deadline">
+          <el-date-picker
+            v-model="formData.deadline"
+            type="datetime"
+            placeholder="选择截止时间（可选）"
+            style="width: 100%"
+            format="YYYY-MM-DD HH:mm:ss"
+            value-format="YYYY-MM-DD HH:mm:ss"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -199,6 +233,7 @@
     >
       <el-descriptions :column="2" border v-if="selectedOrder">
         <el-descriptions-item label="工单号">{{ selectedOrder.order_no }}</el-descriptions-item>
+        <el-descriptions-item label="客户名称">{{ selectedOrder.customer_name || '-' }}</el-descriptions-item>
         <el-descriptions-item label="工单标题">{{ selectedOrder.title }}</el-descriptions-item>
         <el-descriptions-item label="优先级">
           <el-tag :type="getPriorityType(selectedOrder.priority)">
@@ -210,13 +245,14 @@
             {{ getStatusLabel(selectedOrder.status) }}
           </el-tag>
         </el-descriptions-item>
+        <el-descriptions-item label="开始时间">{{ selectedOrder.start_time || '-' }}</el-descriptions-item>
         <el-descriptions-item label="工程师">{{ selectedOrder.engineer_name || '未分配' }}</el-descriptions-item>
+        <el-descriptions-item label="地点">{{ selectedOrder.location || '-' }}</el-descriptions-item>
         <el-descriptions-item label="联系人">{{ selectedOrder.contact_name || '-' }}</el-descriptions-item>
         <el-descriptions-item label="联系电话">{{ selectedOrder.contact_phone || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="地点">{{ selectedOrder.location || '-' }}</el-descriptions-item>
         <el-descriptions-item label="创建时间">{{ selectedOrder.created_at }}</el-descriptions-item>
         <el-descriptions-item label="截止时间">{{ selectedOrder.deadline || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="完成时间" :span="2">{{ selectedOrder.completed_at || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="完成时间">{{ selectedOrder.completed_at || '-' }}</el-descriptions-item>
         <el-descriptions-item label="工单描述" :span="2">{{ selectedOrder.description || '-' }}</el-descriptions-item>
       </el-descriptions>
 
@@ -277,6 +313,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
+import { get } from '@/utils/request'
 import {
   getOrderList,
   createOrder,
@@ -289,6 +326,13 @@ import {
   type Engineer
 } from '@/api/order'
 
+interface Customer {
+  id: number
+  name: string
+  contact_name: string
+  contact_phone: string
+}
+
 const loading = ref(false)
 const dialogVisible = ref(false)
 const detailDialogVisible = ref(false)
@@ -300,9 +344,11 @@ const selectedEngineerId = ref<number>()
 
 const orderList = ref<Order[]>([])
 const engineerList = ref<Engineer[]>([])
+const customerList = ref<Customer[]>([])
 
 const searchForm = reactive({
   title: '',
+  customerName: '',
   status: '',
   priority: ''
 })
@@ -315,13 +361,15 @@ const pagination = reactive({
 
 const formData = reactive({
   id: 0,
+  customer_id: undefined as number | undefined,
   title: '',
   description: '',
-  priority: 'medium',
+  priority: 'medium' as 'low' | 'medium' | 'high' | 'urgent',
   category: '',
   location: '',
   contact_name: '',
   contact_phone: '',
+  start_time: '',
   deadline: '',
   engineer_id: undefined as number | undefined
 })
@@ -329,11 +377,26 @@ const formData = reactive({
 const formRef = ref<FormInstance>()
 
 const formRules: FormRules = {
+  customer_id: [
+    { required: true, message: '请选择客户', trigger: 'change' }
+  ],
   title: [
     { required: true, message: '请输入工单标题', trigger: 'blur' }
   ],
+  description: [
+    { required: true, message: '请输入工单描述', trigger: 'blur' }
+  ],
   priority: [
     { required: true, message: '请选择优先级', trigger: 'change' }
+  ],
+  start_time: [
+    { required: true, message: '请选择开始时间', trigger: 'change' }
+  ],
+  location: [
+    { required: true, message: '请输入工单地点', trigger: 'blur' }
+  ],
+  engineer_id: [
+    { required: true, message: '请选择接单工程师', trigger: 'change' }
   ]
 }
 
@@ -363,10 +426,12 @@ const getPriorityLabel = (priority?: string) => {
 const getStatusType = (status?: string) => {
   switch (status) {
     case 'pending': return 'info'
-    case 'assigned': return 'warning'
+    case 'assigned': return ''
     case 'processing': return 'primary'
     case 'completed': return 'success'
-    case 'closed': return 'danger'
+    case 'closed': return ''
+    case 'rejected': return 'danger'
+    case 'transferred': return 'warning'
     default: return 'info'
   }
 }
@@ -379,7 +444,28 @@ const getStatusLabel = (status?: string) => {
     case 'processing': return '处理中'
     case 'completed': return '已完成'
     case 'closed': return '已关闭'
+    case 'rejected': return '已拒绝'
+    case 'transferred': return '已转派'
     default: return status
+  }
+}
+
+// 客户变化时自动填充联系人信息
+const handleCustomerChange = (customerId: number) => {
+  const customer = customerList.value.find(c => c.id === customerId)
+  if (customer) {
+    formData.contact_name = customer.contact_name || ''
+    formData.contact_phone = customer.contact_phone || ''
+  }
+}
+
+// 加载所有客户（下拉框用）
+const loadAllCustomers = async () => {
+  try {
+    const res = await get<Customer[]>('/customers/all')
+    customerList.value = res || []
+  } catch (error) {
+    console.error('加载客户列表失败:', error)
   }
 }
 
@@ -392,8 +478,9 @@ const loadOrderList = async () => {
       page: pagination.page,
       limit: pagination.limit
     })
-    orderList.value = res.list || []
-    pagination.total = res.total || 0
+    // 响应拦截器已经提取了 res.data，所以这里直接取 res.list
+    orderList.value = res?.list || []
+    pagination.total = res?.total || 0
   } catch (error) {
     console.error('加载工单列表失败:', error)
   } finally {
@@ -419,6 +506,7 @@ const handleSearch = () => {
 const showAddDialog = () => {
   isEdit.value = false
   loadEngineerList() // 加载工程师列表
+  loadAllCustomers() // 加载客户列表
   dialogVisible.value = true
 }
 
@@ -426,14 +514,18 @@ const showEditDialog = async (row: Order) => {
   isEdit.value = true
   selectedOrder.value = row
   formData.id = row.id
+  formData.customer_id = row.customer_id
   formData.title = row.title
   formData.description = row.description || ''
   formData.priority = row.priority
   formData.category = row.category || ''
   formData.location = row.location || ''
+  formData.start_time = row.start_time || ''
   formData.contact_name = row.contact_name || ''
   formData.contact_phone = row.contact_phone || ''
   formData.deadline = row.deadline || ''
+  formData.engineer_id = row.engineer_id
+  loadAllCustomers() // 加载客户列表
   dialogVisible.value = true
 }
 
@@ -456,11 +548,13 @@ const showAssignDialog = (row: Order) => {
 
 const resetForm = () => {
   formData.id = 0
+  formData.customer_id = undefined
   formData.title = ''
   formData.description = ''
   formData.priority = 'medium'
   formData.category = ''
   formData.location = ''
+  formData.start_time = ''
   formData.contact_name = ''
   formData.contact_phone = ''
   formData.deadline = ''
@@ -479,26 +573,32 @@ const handleSubmit = async () => {
     try {
       if (isEdit.value) {
         await updateOrder(formData.id, {
+          customer_id: formData.customer_id,
           title: formData.title,
           description: formData.description,
-          priority: formData.priority,
+          priority: formData.priority as 'low' | 'medium' | 'high' | 'urgent',
           category: formData.category,
           location: formData.location,
+          start_time: formData.start_time,
           contact_name: formData.contact_name,
           contact_phone: formData.contact_phone,
-          deadline: formData.deadline || null
+          engineer_id: formData.engineer_id,
+          deadline: formData.deadline || undefined
         })
         ElMessage.success('修改成功')
       } else {
         const orderData: any = {
+          customer_id: formData.customer_id,
           title: formData.title,
           description: formData.description,
-          priority: formData.priority,
+          priority: formData.priority as 'low' | 'medium' | 'high' | 'urgent',
           category: formData.category,
           location: formData.location,
+          start_time: formData.start_time,
           contact_name: formData.contact_name,
           contact_phone: formData.contact_phone,
-          deadline: formData.deadline || null
+          engineer_id: formData.engineer_id,
+          deadline: formData.deadline || undefined
         }
         // 如果选择了工程师，直接分配
         if (formData.engineer_id) {
@@ -555,6 +655,7 @@ const handleDelete = (row: Order) => {
 onMounted(() => {
   loadOrderList()
   loadEngineerList()
+  loadAllCustomers()
 })
 </script>
 

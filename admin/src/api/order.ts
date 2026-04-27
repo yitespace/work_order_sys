@@ -2,11 +2,13 @@ import { post, get, put, del } from '@/utils/request'
 
 export interface Order {
   id: number
+  customer_id?: number
+  customer_name?: string
   order_no: string
   title: string
   description?: string
   priority: 'low' | 'medium' | 'high' | 'urgent'
-  status: 'pending' | 'assigned' | 'processing' | 'completed' | 'closed'
+  status: 'pending' | 'assigned' | 'processing' | 'completed' | 'closed' | 'rejected' | 'transferred'
   category?: string
   reporter_id?: number
   engineer_id?: number
@@ -16,10 +18,12 @@ export interface Order {
   contact_name?: string
   contact_phone?: string
   attachments?: string[]
+  start_time?: string
   deadline?: string
   completed_at?: string
   created_at: string
   updated_at: string
+  records?: OrderRecord[]
 }
 
 export interface OrderRecord {
@@ -43,6 +47,7 @@ export interface Engineer {
 
 export interface OrderListParams {
   title?: string
+  customerName?: string
   status?: string
   priority?: string
   engineer_id?: number
@@ -52,7 +57,7 @@ export interface OrderListParams {
 
 // 获取工单列表
 export function getOrderList(params?: OrderListParams) {
-  return get<{ list: Order[]; total: number }>('/orders', params).then(res => res.data)
+  return get<{ list: Order[]; total: number }>('/orders', { params })
 }
 
 // 获取工单详情
@@ -92,5 +97,5 @@ export function addOrderRecord(id: number, action: string, content: string, atta
 
 // 获取可用工程师列表
 export function getAvailableEngineers() {
-  return get<Engineer[]>('/engineers/available').then(res => res.data)
+  return get<Engineer[]>('/engineers/available')
 }

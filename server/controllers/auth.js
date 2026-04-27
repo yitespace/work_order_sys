@@ -8,6 +8,10 @@ const JWT_SECRET = process.env.JWT_SECRET || 'work-order-sys-secret-key-2026';
 async function login(req, res) {
   const { username, password } = req.body;
 
+  console.log('=== 登录请求 ===');
+  console.log('用户名:', username);
+  console.log('密码:', password);
+
   if (!username || !password) {
     return res.status(400).json({
       code: 400,
@@ -20,7 +24,13 @@ async function login(req, res) {
     const sql = 'SELECT * FROM sys_user WHERE username = ? AND status = 1';
     const users = await db.query(sql, [username]);
 
+    console.log('查询结果:', users ? users.length : 0);
+    if (users && users.length > 0) {
+      console.log('用户密码哈希:', users[0].password);
+    }
+
     if (!users || users.length === 0) {
+      console.log('用户不存在或已禁用');
       return res.status(401).json({
         code: 401,
         message: '用户名或密码错误'
@@ -31,8 +41,10 @@ async function login(req, res) {
 
     // 验证密码
     const isValid = await bcrypt.compare(password, user.password);
+    console.log('密码验证结果:', isValid);
 
     if (!isValid) {
+      console.log('密码验证失败');
       return res.status(401).json({
         code: 401,
         message: '用户名或密码错误'
@@ -47,7 +59,7 @@ async function login(req, res) {
         role: user.role
       },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      { expiresIn: '8h' }
     );
 
     res.json({
@@ -346,13 +358,185 @@ async function deleteUser(req, res) {
   }
 }
 
-// 工程师微信登录（小程序端）
-async function engineerLogin(req, res) {
-  const { phone, code, encryptedData, iv } = req.body;
+// 小程序统一登录（自动识别管理员/工程师）
+async function miniProgramLogin(req, res) {
+  const { username, password } = req.body;
+
+  if (!username || !password) {
+    return res.status(400).json({
+      code: 400,
+      message: '用户名和密码不能为空'
+    });
+  }
 
   try {
-    let phoneNumber = phone;
+    // 先查询 sys_user（管理员）
+    const adminQuery = 'SELECT * FROM sys_user WHERE username = ? AND status = 1';
+    const admins = await db.query(adminQuery, [username]);
 
+    if (admins && admins.length > 0) {
+      const admin = admins[0];
+      const isValid = await bcrypt.compare(password, admin.password);
+      if (isValid) {
+        // 管理员登录成功
+        const token = jwt.sign(
+          {
+            id: admin.id,
+            username: admin.username,
+            role: admin.role,
+            type: 'admin'
+          },
+          JWT_SECRET,
+          { expiresIn: '8h' }
+        );
+
+        return res.json({
+          code: 200,
+          message: '登录成功',
+          data: {
+            token,
+            type: 'admin',
+            id: admin.id,
+            username: admin.username,
+            realName: admin.real_name,
+            role: admin.role,
+            avatar: admin.avatar,
+            phone: admin.phone,
+            email: admin.email
+          }
+        });
+      }
+    }
+
+    // 没找到管理员，查询 engineer（工程师）
+    const engineerQuery = 'SELECT * FROM engineer WHERE username = ? AND status = 1';
+    const engineers = await db.query(engineerQuery, [username]);
+
+    if (engineers && engineers.length > 0) {
+      const engineer = engineers[0];
+      if (!engineer.password) {
+        return res.status(401).json({
+          code: 401,
+          message: '该账号未设置密码，请联系管理员'
+        });
+      }
+      const isValid = await bcrypt.compare(password, engineer.password);
+      if (isValid) {
+        // 工程师登录成功
+        const token = jwt.sign(
+          {
+            id: engineer.id,
+            name: engineer.name,
+            type: 'engineer'
+          },
+          JWT_SECRET,
+          { expiresIn: '8h' }
+        );
+
+        return res.json({
+          code: 200,
+          message: '登录成功',
+          data: {
+            token,
+            type: 'engineer',
+            id: engineer.id,
+            name: engineer.name,
+            phone: engineer.phone,
+            role_id: engineer.role_id,
+            role_name: engineer.role_name,
+            avatar: engineer.avatar,
+            skill_tags: engineer.skill_tags,
+            status: engineer.status
+          }
+        });
+      }
+    }
+
+    // 都没找到或者密码不对
+    return res.status(401).json({
+      code: 401,
+      message: '用户名或密码错误'
+    });
+  } catch (err) {
+    console.error('小程序登录失败:', err);
+    res.status(500).json({
+      code: 500,
+      message: '服务器错误'
+    });
+  }
+}
+
+// 工程师微信登录（兼容保留旧接口）
+async function engineerLogin(req, res) {
+  const { phone, code, encryptedData, iv, username, password } = req.body;
+
+  // 用户名密码登录
+  if (username && password) {
+    try {
+      // 根据用户名查找工程师
+      let engineers = await db.query('SELECT * FROM engineer WHERE username = ? AND status = 1', [username]);
+
+      if (!engineers || engineers.length === 0) {
+        return res.status(401).json({
+          code: 401,
+          message: '用户名或密码错误'
+        });
+      }
+
+      const engineer = engineers[0];
+
+      // 验证密码
+      if (!engineer.password) {
+        return res.status(401).json({
+          code: 401,
+          message: '该账号未设置密码，请联系管理员'
+        });
+      }
+
+      const isValid = await bcrypt.compare(password, engineer.password);
+      if (!isValid) {
+        return res.status(401).json({
+          code: 401,
+          message: '用户名或密码错误'
+        });
+      }
+
+      // 生成 token
+      const token = jwt.sign(
+        {
+          id: engineer.id,
+          phone: engineer.phone,
+          type: 'engineer'
+        },
+        JWT_SECRET,
+        { expiresIn: '8h' }
+      );
+
+      res.json({
+        code: 200,
+        message: '登录成功',
+        data: {
+          token,
+          id: engineer.id,
+          name: engineer.name,
+          phone: engineer.phone,
+          role_id: engineer.role_id,
+          role_name: engineer.role_name,
+          status: engineer.status
+        }
+      });
+    } catch (err) {
+      console.error('工程师用户名密码登录失败:', err);
+      res.status(500).json({
+        code: 500,
+        message: '服务器错误'
+      });
+    }
+    return;
+  }
+
+  // 微信授权登录（保留原有逻辑）
+  try {
     // 如果传入了 code，说明是微信授权登录，需要获取手机号
     if (code) {
       // 开发环境：模拟获取手机号
@@ -362,9 +546,21 @@ async function engineerLogin(req, res) {
       } else {
         // 生产环境：调用微信接口获取手机号
         // 1. 先用 code 换取 openid 和 session_key
+        const axios = require('axios');
         const wxUrl = `https://api.weixin.qq.com/sns/jscode2session?appid=${process.env.WECHAT_APPID}&secret=${process.env.WECHAT_APP_SECRET}&js_code=${code}&grant_type=authorization_code`;
-        const wxResponse = await require('https').get(wxUrl).promise();
-        const wxData = JSON.parse(wxResponse);
+
+        let wxResponse;
+        try {
+          wxResponse = await axios.get(wxUrl, { timeout: 10000 });
+        } catch (httpErr) {
+          console.error('微信接口请求失败:', httpErr);
+          return res.status(400).json({
+            code: 400,
+            message: '微信接口请求失败：' + httpErr.message
+          });
+        }
+
+        const wxData = wxResponse.data;
 
         if (wxData.errcode) {
           return res.status(400).json({
@@ -374,6 +570,7 @@ async function engineerLogin(req, res) {
         }
 
         const { openid, session_key } = wxData;
+        wxOpenid = openid;
 
         // 2. 解密 encryptedData 获取手机号
         const crypto = require('crypto');
@@ -394,11 +591,12 @@ async function engineerLogin(req, res) {
         try {
           const decrypted = aesDecrypt(encryptedData, session_key, iv);
           phoneNumber = decrypted.phoneNumber;
+          console.log('解密手机号成功:', phoneNumber);
         } catch (decryptErr) {
           console.error('解密失败:', decryptErr);
           return res.status(400).json({
             code: 400,
-            message: '手机号解密失败'
+            message: '手机号解密失败，请确保使用最新的微信基础库'
           });
         }
       }
@@ -417,8 +615,8 @@ async function engineerLogin(req, res) {
     if (!engineers || engineers.length === 0) {
       // 自动创建工程师账号
       const insertSql = 'INSERT INTO engineer (name, phone, wechat_openid, status, role_id) VALUES (?, ?, ?, 1, 1)';
-      const name = phoneNumber.substring(7, 11); // 默认用手机号后 4 位作为名字
-      const result = await db.query(insertSql, [name, phoneNumber, null]);
+      const name = phoneNumber.substring(3, 7); // 默认用手机号中间 4 位作为名字
+      const result = await db.query(insertSql, [name, phoneNumber, wxOpenid]);
 
       engineers = await db.query('SELECT e.*, er.name as role_name FROM engineer e LEFT JOIN engineer_role er ON e.role_id = er.id WHERE e.id = ?', [result.insertId]);
     }
@@ -433,7 +631,7 @@ async function engineerLogin(req, res) {
         type: 'engineer'
       },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      { expiresIn: '8h' }
     );
 
     res.json({
@@ -489,6 +687,7 @@ module.exports = {
   updateUser,
   updateUserPassword,
   deleteUser,
+  miniProgramLogin,
   engineerLogin,
   sendCode
 };

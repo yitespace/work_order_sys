@@ -1,4 +1,5 @@
 const db = require('../db');
+const bcrypt = require('bcryptjs');
 
 // 获取工程师列表
 async function getEngineerList(req, res) {
@@ -85,7 +86,7 @@ async function getEngineerDetail(req, res) {
 // 创建工程师
 async function createEngineer(req, res) {
   try {
-    const { name, phone, wechat_openid, status, skill_tags, role_id } = req.body;
+    const { name, username, password, phone, wechat_openid, status, skill_tags, role_id } = req.body;
 
     if (!name || !phone) {
       return res.status(400).json({
@@ -103,10 +104,35 @@ async function createEngineer(req, res) {
       });
     }
 
-    const sql = `INSERT INTO engineer (name, phone, wechat_openid, status, skill_tags, role_id)
-                 VALUES (?, ?, ?, ?, ?, ?)`;
+    // 检查用户名是否已存在（如果提供了用户名）
+    if (username) {
+      const existUsers = await db.query('SELECT id FROM engineer WHERE username = ?', [username]);
+      if (existUsers && existUsers.length > 0) {
+        return res.status(400).json({
+          code: 400,
+          message: '用户名已存在'
+        });
+      }
+    }
+
+    // 加密密码（如果提供了密码）
+    let hashedPassword = null;
+    if (password) {
+      if (password.length < 6) {
+        return res.status(400).json({
+          code: 400,
+          message: '密码长度至少 6 位'
+        });
+      }
+      hashedPassword = await bcrypt.hash(password, 10);
+    }
+
+    const sql = `INSERT INTO engineer (name, username, password, phone, wechat_openid, status, skill_tags, role_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
     const result = await db.query(sql, [
       name,
+      username || null,
+      hashedPassword,
       phone,
       wechat_openid || null,
       status !== undefined ? status : 1,
@@ -134,7 +160,7 @@ async function createEngineer(req, res) {
 async function updateEngineer(req, res) {
   try {
     const { id } = req.params;
-    const { name, phone, wechat_openid, status, skill_tags, role_id } = req.body;
+    const { name, username, password, phone, wechat_openid, status, skill_tags, role_id } = req.body;
 
     // 检查工程师是否存在
     const existEngineers = await db.query('SELECT id FROM engineer WHERE id = ?', [id]);
@@ -145,9 +171,35 @@ async function updateEngineer(req, res) {
       });
     }
 
-    const sql = `UPDATE engineer SET name = ?, phone = ?, wechat_openid = ?,
-                 status = ?, skill_tags = ?, role_id = ? WHERE id = ?`;
-    await db.query(sql, [name, phone, wechat_openid || null, status || 1, skill_tags || '', role_id || null, id]);
+    // 检查用户名是否已存在（如果提供了用户名且不是当前工程师的）
+    if (username) {
+      const existUsers = await db.query('SELECT id FROM engineer WHERE username = ? AND id != ?', [username, id]);
+      if (existUsers && existUsers.length > 0) {
+        return res.status(400).json({
+          code: 400,
+          message: '用户名已存在'
+        });
+      }
+    }
+
+    // 构建更新 SQL（动态处理 password）
+    let sql = `UPDATE engineer SET name = ?, username = ?, phone = ?, wechat_openid = ?, status = ?, skill_tags = ?, role_id = ? WHERE id = ?`;
+    const params = [name, username || null, phone, wechat_openid || null, status || 1, skill_tags || '', role_id || null, id];
+
+    // 如果提供了新密码，更新密码
+    if (password && password.length > 0) {
+      if (password.length < 6) {
+        return res.status(400).json({
+          code: 400,
+          message: '密码长度至少 6 位'
+        });
+      }
+      const hashedPassword = await bcrypt.hash(password, 10);
+      sql = `UPDATE engineer SET name = ?, username = ?, password = ?, phone = ?, wechat_openid = ?, status = ?, skill_tags = ?, role_id = ? WHERE id = ?`;
+      params.splice(2, 0, hashedPassword); // 在 username 之后插入 password
+    }
+
+    await db.query(sql, params);
 
     res.json({
       code: 200,

@@ -46,6 +46,7 @@ export interface User {
   email?: string
   status: number
   created_at: string
+  password?: string
 }
 
 export interface UserListParams {
@@ -56,7 +57,7 @@ export interface UserListParams {
 
 // 获取用户列表
 export function getUserList(params?: UserListParams) {
-  return get<{ list: User[] }>('/users', params)
+  return get<{ list: User[] }>('/users', { params })
 }
 
 // 获取用户详情
@@ -139,6 +140,7 @@ export function deleteRole(id: string) {
 export interface Engineer {
   id: number
   name: string
+  username?: string
   phone: string
   wechat_openid?: string
   user_id?: number
@@ -149,6 +151,7 @@ export interface Engineer {
   skill_tags?: string
   created_at: string
   updated_at: string
+  password?: string
 }
 
 export interface EngineerRole {
@@ -171,7 +174,7 @@ export interface EngineerListParams {
 
 // 获取工程师列表
 export function getEngineerList(params?: EngineerListParams) {
-  return get<{ list: Engineer[]; total: number }>('/engineers', params).then(res => res.data)
+  return get<{ list: Engineer[]; total: number }>('/engineers', { params })
 }
 
 // 获取工程师详情
@@ -197,7 +200,7 @@ export function deleteEngineer(id: number) {
 // ===== 工程师角色管理 API =====
 // 获取工程师角色列表
 export function getEngineerRoles() {
-  return get<{ data: EngineerRole[] }>('/engineers/roles').then(res => res.data)
+  return get<EngineerRole[]>('/engineers/roles')
 }
 
 // 创建工程师角色

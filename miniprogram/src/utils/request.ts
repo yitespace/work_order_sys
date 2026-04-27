@@ -1,7 +1,9 @@
 import Request from 'luch-request'
+import { useUserStore } from '@/stores/user'
 
+// 线上环境 API 地址
 const http = new Request({
-  baseURL: '/api',
+  baseURL: 'https://workorderapi.zhuangrongjian.space/api',
   timeout: 10000,
   header: {
     'Content-Type': 'application/json'
@@ -10,11 +12,14 @@ const http = new Request({
 
 // 请求拦截器
 http.interceptors.request.use((config) => {
-  const userStore = uni.getStorageSync('user')
-  const token = userStore ? JSON.parse(userStore).token : null
-
-  if (token) {
-    config.header.Authorization = `Bearer ${token}`
+  const userStore = useUserStore()
+  // 检查登录过期
+  if (userStore.token && userStore.checkExpireAndLogout()) {
+    // luch-request 需要返回 Promise.reject 来终止请求
+    return Promise.reject(new Error('登录已过期，请重新登录'))
+  }
+  if (userStore.token) {
+    config.header.Authorization = `Bearer ${userStore.token}`
   }
   return config
 })

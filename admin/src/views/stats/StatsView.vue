@@ -178,7 +178,14 @@ import {
 const dateRange = ref<string[]>([])
 const trendType = ref<'day' | 'week' | 'month'>('day')
 
-const statsData = ref({
+const statsData = ref<{
+  total: number
+  status: Record<string, number>
+  priority: Record<string, number>
+  engineer: Array<{ engineer_name: string; count: number }>
+  onTimeRate: number
+  avgCompletionHours: number
+}>({
   total: 0,
   status: {} as Record<string, number>,
   priority: {} as Record<string, number>,
@@ -187,7 +194,15 @@ const statsData = ref({
   avgCompletionHours: 0
 })
 
-const engineerWorkloadList = ref([])
+const engineerWorkloadList = ref<Array<{
+  id: number
+  engineer_name: string
+  role_name?: string
+  total_count: number
+  completed_count: number
+  pending_count: number
+  avg_hours: number
+}>>([])
 
 const trendChartRef = ref<HTMLElement>()
 const statusChartRef = ref<HTMLElement>()
@@ -541,8 +556,8 @@ const handleResize = () => {
 
 onMounted(() => {
   // 设置默认日期范围为最近 30 天
-  const end = getDefaultEndDate()
-  const start = getDefaultStartDate()
+  const end = (getDefaultEndDate() || new Date().toISOString().split('T')[0]) as string
+  const start = (getDefaultStartDate() || end) as string
   dateRange.value = [start, end]
 
   loadAllStats()

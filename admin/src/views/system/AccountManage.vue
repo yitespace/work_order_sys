@@ -292,7 +292,7 @@ const loadUserList = async () => {
   loading.value = true
   try {
     const res = await getUserList(searchForm)
-    userList.value = res.list || res.data || []
+    userList.value = Array.isArray(res) ? res : []
   } catch (error) {
     console.error('加载用户列表失败:', error)
   } finally {
@@ -389,7 +389,7 @@ const handleResetPassword = async () => {
 
     submitting.value = true
     try {
-      await updateUserPassword(selectedUser.value.id, passwordForm.password)
+      await updateUserPassword(selectedUser.value!.id, passwordForm.password)
       ElMessage.success('密码重置成功')
       passwordDialogVisible.value = false
     } catch (error: any) {

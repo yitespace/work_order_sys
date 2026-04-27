@@ -25,6 +25,7 @@
     "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5000320260310001",
     "@vue/runtime-core": "^3.5.13",
     "sass": "^1.98.0",
+    "sharp": "^0.34.5",
     "typescript": "~5.9.3",
     "vite": "^5.4.11",
     "vue-tsc": "^2.1.10"
