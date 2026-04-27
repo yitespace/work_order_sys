@@ -4,9 +4,9 @@ const db = require('../db');
 async function getEngineerList(req, res) {
   try {
     const { name, phone, status, page = 1, limit = 10 } = req.query;
-    let sql = `SELECT e.*, u.role
+    let sql = `SELECT e.*, er.name as role_name, er.code as role_code
                FROM engineer e
-               LEFT JOIN sys_user u ON e.user_id = u.id
+               LEFT JOIN engineer_role er ON e.role_id = er.id
                WHERE 1=1`;
     const params = [];
 
@@ -85,7 +85,7 @@ async function getEngineerDetail(req, res) {
 // 创建工程师
 async function createEngineer(req, res) {
   try {
-    const { name, phone, wechat_openid, status, skill_tags, role } = req.body;
+    const { name, phone, wechat_openid, status, skill_tags, role_id } = req.body;
 
     if (!name || !phone) {
       return res.status(400).json({
@@ -103,15 +103,7 @@ async function createEngineer(req, res) {
       });
     }
 
-    // 创建 sys_user 记录
-    const bcrypt = require('bcryptjs');
-    const defaultPassword = await bcrypt.hash('123456', 10);
-    const userResult = await db.query(
-      'INSERT INTO sys_user (username, password, real_name, role, status) VALUES (?, ?, ?, ?, 1)',
-      [phone, defaultPassword, name, role || 'operator']
-    );
-
-    const sql = `INSERT INTO engineer (name, phone, wechat_openid, status, skill_tags, user_id)
+    const sql = `INSERT INTO engineer (name, phone, wechat_openid, status, skill_tags, role_id)
                  VALUES (?, ?, ?, ?, ?, ?)`;
     const result = await db.query(sql, [
       name,
@@ -119,7 +111,7 @@ async function createEngineer(req, res) {
       wechat_openid || null,
       status !== undefined ? status : 1,
       skill_tags || '',
-      userResult.insertId
+      role_id || null
     ]);
 
     res.json({
@@ -142,7 +134,7 @@ async function createEngineer(req, res) {
 async function updateEngineer(req, res) {
   try {
     const { id } = req.params;
-    const { name, phone, wechat_openid, status, skill_tags, role } = req.body;
+    const { name, phone, wechat_openid, status, skill_tags, role_id } = req.body;
 
     // 检查工程师是否存在
     const existEngineers = await db.query('SELECT id FROM engineer WHERE id = ?', [id]);
@@ -153,16 +145,9 @@ async function updateEngineer(req, res) {
       });
     }
 
-    const engineer = existEngineers[0];
-
-    // 如果角色发生变化，更新 sys_user 表
-    if (role && engineer.user_id) {
-      await db.query('UPDATE sys_user SET role = ? WHERE id = ?', [role, engineer.user_id]);
-    }
-
     const sql = `UPDATE engineer SET name = ?, phone = ?, wechat_openid = ?,
-                 status = ?, skill_tags = ? WHERE id = ?`;
-    await db.query(sql, [name, phone, wechat_openid || null, status || 1, skill_tags || '', id]);
+                 status = ?, skill_tags = ?, role_id = ? WHERE id = ?`;
+    await db.query(sql, [name, phone, wechat_openid || null, status || 1, skill_tags || '', role_id || null, id]);
 
     res.json({
       code: 200,
@@ -207,24 +192,18 @@ async function deleteEngineer(req, res) {
   }
 }
 
-// 获取工程师角色列表
+// 获取工程师角色列表（用于工程师新建/编辑时选择）
 async function getEngineerRoles(req, res) {
   try {
-    const sql = `SELECT DISTINCT role as id, role as name FROM sys_user`;
+    const sql = `SELECT id, name, code, description, level FROM engineer_role WHERE status = 1`;
     const roles = await db.query(sql);
 
-    const roleList = roles.map(r => ({
-      id: r.id,
-      name: r.id === 'admin' ? '超级管理员' : '普通操作员',
-      code: r.id
-    }));
-
     res.json({
       code: 200,
-      data: roleList
+      data: roles
     });
   } catch (err) {
-    console.error('获取工程师角色列表失败:', err);
+    console.error('获取角色列表失败:', err);
     res.status(500).json({
       code: 500,
       message: '服务器错误'
@@ -232,49 +211,38 @@ async function getEngineerRoles(req, res) {
   }
 }
 
-// 分配角色给工程师
-async function assignRoleToEngineer(req, res) {
+// 创建工程师角色
+async function createEngineerRole(req, res) {
   try {
-    const { id } = req.params;
-    const { role } = req.body;
+    const { name, code, description, level } = req.body;
 
-    if (!role) {
+    if (!name || !code) {
       return res.status(400).json({
         code: 400,
-        message: '角色不能为空'
+        message: '角色名称和编码为必填项'
       });
     }
 
-    // 检查工程师是否存在
-    const existEngineers = await db.query('SELECT id FROM engineer WHERE id = ?', [id]);
-    if (!existEngineers || existEngineers.length === 0) {
-      return res.status(404).json({
-        code: 404,
-        message: '工程师不存在'
+    // 检查编码是否已存在
+    const existRoles = await db.query('SELECT id FROM engineer_role WHERE code = ?', [code]);
+    if (existRoles && existRoles.length > 0) {
+      return res.status(400).json({
+        code: 400,
+        message: '角色编码已存在'
       });
     }
 
-    // 如果已有 user_id，更新 sys_user 表的角色
-    const engineer = existEngineers[0];
-    if (engineer.user_id) {
-      await db.query('UPDATE sys_user SET role = ? WHERE id = ?', [role, engineer.user_id]);
-    } else {
-      // 如果没有关联用户，创建一个新的用户
-      const bcrypt = require('bcryptjs');
-      const defaultPassword = await bcrypt.hash('123456', 10);
-      const userResult = await db.query(
-        'INSERT INTO sys_user (username, password, real_name, role, status) VALUES (?, ?, ?, ?, 1)',
-        [`engineer_${id}`, defaultPassword, engineer.name, role]
-      );
-      await db.query('UPDATE engineer SET user_id = ? WHERE id = ?', [userResult.insertId, id]);
-    }
+    const sql = `INSERT INTO engineer_role (name, code, description, level, status)
+                 VALUES (?, ?, ?, ?, 1)`;
+    const result = await db.query(sql, [name, code, description || '', level || 1]);
 
     res.json({
       code: 200,
-      message: '角色分配成功'
+      message: '创建成功',
+      data: { id: result.insertId }
     });
   } catch (err) {
-    console.error('分配角色失败:', err);
+    console.error('创建角色失败:', err);
     res.status(500).json({
       code: 500,
       message: '服务器错误'
@@ -282,37 +250,69 @@ async function assignRoleToEngineer(req, res) {
   }
 }
 
-// 获取工程师权限
-async function getEngineerPermissions(req, res) {
+// 更新工程师角色
+async function updateEngineerRole(req, res) {
   try {
     const { id } = req.params;
+    const { name, description, level, status } = req.body;
 
-    const sql = `SELECT e.*, u.role
-                 FROM engineer e
-                 LEFT JOIN sys_user u ON e.user_id = u.id
-                 WHERE e.id = ?`;
-    const engineers = await db.query(sql, [id]);
-
-    if (!engineers || engineers.length === 0) {
+    // 检查角色是否存在
+    const existRoles = await db.query('SELECT id FROM engineer_role WHERE id = ?', [id]);
+    if (!existRoles || existRoles.length === 0) {
       return res.status(404).json({
         code: 404,
-        message: '工程师不存在'
+        message: '角色不存在'
       });
     }
 
-    const engineer = engineers[0];
+    const sql = `UPDATE engineer_role SET name = ?, description = ?, level = ?, status = ? WHERE id = ?`;
+    await db.query(sql, [name, description || '', level || 1, status !== undefined ? status : 1, id]);
+
     res.json({
       code: 200,
-      data: {
-        id: engineer.id,
-        name: engineer.name,
-        role: engineer.role || 'operator',
-        skill_tags: engineer.skill_tags,
-        status: engineer.status
-      }
+      message: '更新成功'
     });
   } catch (err) {
-    console.error('获取工程师权限失败:', err);
+    console.error('更新角色失败:', err);
+    res.status(500).json({
+      code: 500,
+      message: '服务器错误'
+    });
+  }
+}
+
+// 删除工程师角色
+async function deleteEngineerRole(req, res) {
+  try {
+    const { id } = req.params;
+
+    // 检查角色是否存在
+    const existRoles = await db.query('SELECT id FROM engineer_role WHERE id = ?', [id]);
+    if (!existRoles || existRoles.length === 0) {
+      return res.status(404).json({
+        code: 404,
+        message: '角色不存在'
+      });
+    }
+
+    // 检查是否有工程师使用该角色
+    const engineers = await db.query('SELECT id FROM engineer WHERE role_id = ?', [id]);
+    if (engineers && engineers.length > 0) {
+      return res.status(400).json({
+        code: 400,
+        message: '该角色下有工程师，无法删除'
+      });
+    }
+
+    const sql = 'DELETE FROM engineer_role WHERE id = ?';
+    await db.query(sql, [id]);
+
+    res.json({
+      code: 200,
+      message: '删除成功'
+    });
+  } catch (err) {
+    console.error('删除角色失败:', err);
     res.status(500).json({
       code: 500,
       message: '服务器错误'
@@ -327,6 +327,7 @@ module.exports = {
   updateEngineer,
   deleteEngineer,
   getEngineerRoles,
-  assignRoleToEngineer,
-  getEngineerPermissions
+  createEngineerRole,
+  updateEngineerRole,
+  deleteEngineerRole
 };

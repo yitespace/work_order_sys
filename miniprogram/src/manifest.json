@@ -1,0 +1,23 @@
+{
+  "name": "工单系统工程师端",
+  "appid": "",
+  "description": "工单系统接单工程师小程序",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true,
+      "postcss": true
+    },
+    "usingComponents": true,
+    "permission": {
+      "scope.userLocation": {
+        "desc": "用于获取您的位置信息，方便工单处理"
+      }
+    }
+  }
+}

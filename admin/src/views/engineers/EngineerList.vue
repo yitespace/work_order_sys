@@ -62,10 +62,10 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="role" label="角色" width="120">
+        <el-table-column prop="role_name" label="角色" width="120">
           <template #default="{ row }">
-            <el-tag :type="row.role === 'admin' ? 'danger' : ''">
-              {{ row.role === 'admin' ? '超级管理员' : row.role === 'operator' ? '普通操作员' : '未分配' }}
+            <el-tag :type="row.role_code === 'senior' ? 'danger' : row.role_code === 'intermediate' ? 'warning' : ''">
+              {{ row.role_name || '未分配' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -135,10 +135,14 @@
             placeholder="请输入微信 OpenID（可选）"
           />
         </el-form-item>
-        <el-form-item label="角色" prop="role">
-          <el-select v-model="formData.role" placeholder="请选择角色" style="width: 100%">
-            <el-option label="超级管理员" value="admin" />
-            <el-option label="普通操作员" value="operator" />
+        <el-form-item label="角色" prop="role_id">
+          <el-select v-model="formData.role_id" placeholder="请选择角色" style="width: 100%" clearable>
+            <el-option
+              v-for="item in roleList"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="技能标签">
@@ -170,7 +174,9 @@ import {
   createEngineer,
   updateEngineer,
   deleteEngineer,
-  type Engineer
+  getEngineerRoles,
+  type Engineer,
+  type EngineerRole
 } from '@/api/auth'
 
 const loading = ref(false)
@@ -178,7 +184,7 @@ const dialogVisible = ref(false)
 const isEdit = ref(false)
 const submitting = ref(false)
 const selectedEngineer = ref<Engineer | null>(null)
-
+const roleList = ref<EngineerRole[]>([])
 const engineerList = ref<Engineer[]>([])
 
 const searchForm = reactive({
@@ -198,7 +204,7 @@ const formData = reactive({
   name: '',
   phone: '',
   wechat_openid: '',
-  role: 'operator',
+  role_id: undefined as number | undefined,
   skill_tags: '',
   status: 1
 })
@@ -212,9 +218,6 @@ const formRules: FormRules = {
   phone: [
     { required: true, message: '请输入手机号', trigger: 'blur' },
     { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
-  ],
-  role: [
-    { required: true, message: '请选择角色', trigger: 'change' }
   ]
 }
 
@@ -259,7 +262,7 @@ const showEditDialog = (row: Engineer) => {
   formData.name = row.name
   formData.phone = row.phone
   formData.wechat_openid = row.wechat_openid || ''
-  formData.role = row.role || 'operator'
+  formData.role_id = row.role_id || undefined
   formData.skill_tags = row.skill_tags || ''
   formData.status = row.status
   dialogVisible.value = true
@@ -289,7 +292,7 @@ const handleSubmit = async () => {
           name: formData.name,
           phone: formData.phone,
           wechat_openid: formData.wechat_openid,
-          role: formData.role,
+          role_id: formData.role_id,
           skill_tags: formData.skill_tags,
           status: formData.status
         })
@@ -299,7 +302,7 @@ const handleSubmit = async () => {
           name: formData.name,
           phone: formData.phone,
           wechat_openid: formData.wechat_openid,
-          role: formData.role,
+          role_id: formData.role_id,
           skill_tags: formData.skill_tags,
           status: formData.status
         })
@@ -331,8 +334,19 @@ const handleDelete = (row: Engineer) => {
   }).catch(() => {})
 }
 
+// 加载角色列表
+const loadRoleList = async () => {
+  try {
+    const res = await getEngineerRoles()
+    roleList.value = res || []
+  } catch (error) {
+    console.error('加载角色列表失败:', error)
+  }
+}
+
 onMounted(() => {
   loadEngineerList()
+  loadRoleList()
 })
 </script>
 

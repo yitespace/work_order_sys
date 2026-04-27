@@ -11,7 +11,9 @@
 | 表名 | 说明 |
 |------|------|
 | `sys_user` | 系统用户表（管理员） |
+| `sys_role` | 系统角色表 |
 | `engineer` | 接单工程师表 |
+| `engineer_role` | 工程师角色表 |
 | `work_order` | 工单表 |
 | `order_record` | 处理记录表 |
 | `schedule` | 排班表 |
@@ -45,17 +47,38 @@
 
 ---
 
-### 2. engineer - 接单工程师表
+### 2. sys_role - 系统角色表
+
+存储后台管理系统的角色信息。
+
+| 字段 | 类型 | 说明 | 约束 |
+|------|------|------|------|
+| id | INT | 角色 ID | PRIMARY KEY, AUTO_INCREMENT |
+| name | VARCHAR(50) | 角色名称 | NOT NULL |
+| code | VARCHAR(50) | 角色编码 | UNIQUE, NOT NULL |
+| description | VARCHAR(255) | 角色描述 | - |
+| menus | JSON | 菜单权限列表 | - |
+| status | TINYINT | 状态：1-启用，0-禁用 | DEFAULT 1 |
+| created_at | TIMESTAMP | 创建时间 | DEFAULT CURRENT_TIMESTAMP |
+| updated_at | TIMESTAMP | 更新时间 | ON UPDATE CURRENT_TIMESTAMP |
+
+**默认角色**:
+- `admin`: 超级管理员（全部权限）
+- `operator`: 普通操作员（基础权限）
+
+---
+
+### 3. engineer - 接单工程师表
 
 存储小程序端接单工程师的信息。
 
 | 字段 | 类型 | 说明 | 约束 |
 |------|------|------|------|
 | id | INT | 工程师 ID | PRIMARY KEY, AUTO_INCREMENT |
-| user_id | INT | 关联的系统用户 ID | - |
 | name | VARCHAR(50) | 姓名 | NOT NULL |
 | phone | VARCHAR(20) | 手机号 | NOT NULL |
 | wechat_openid | VARCHAR(100) | 微信 openid | UNIQUE |
+| role_id | INT | 工程师角色 ID | - |
 | status | TINYINT | 状态：1-启用，0-禁用 | DEFAULT 1 |
 | skill_tags | VARCHAR(255) | 技能标签（逗号分隔） | - |
 | created_at | TIMESTAMP | 创建时间 | DEFAULT CURRENT_TIMESTAMP |
@@ -63,7 +86,29 @@
 
 ---
 
-### 3. work_order - 工单表
+### 4. engineer_role - 工程师角色表
+
+存储工程师的角色/等级信息。
+
+| 字段 | 类型 | 说明 | 约束 |
+|------|------|------|------|
+| id | INT | 角色 ID | PRIMARY KEY, AUTO_INCREMENT |
+| name | VARCHAR(50) | 角色名称 | NOT NULL |
+| code | VARCHAR(50) | 角色编码 | UNIQUE, NOT NULL |
+| description | VARCHAR(255) | 角色描述 | - |
+| level | INT | 角色等级（数字越大等级越高） | DEFAULT 1 |
+| status | TINYINT | 状态：1-启用，0-禁用 | DEFAULT 1 |
+| created_at | TIMESTAMP | 创建时间 | DEFAULT CURRENT_TIMESTAMP |
+| updated_at | TIMESTAMP | 更新时间 | ON UPDATE CURRENT_TIMESTAMP |
+
+**默认角色**:
+- `junior`: 初级工程师（Level 1）
+- `intermediate`: 中级工程师（Level 2）
+- `senior`: 高级工程师（Level 3）
+
+---
+
+### 5. work_order - 工单表
 
 存储工单的基本信息和处理状态。
 
@@ -102,7 +147,7 @@
 
 ---
 
-### 4. order_record - 处理记录表
+### 6. order_record - 处理记录表
 
 存储工单的处理历史和操作记录。
 
@@ -119,7 +164,7 @@
 
 ---
 
-### 5. schedule - 排班表
+### 7. schedule - 排班表
 
 存储工程师的排班信息。
 
@@ -148,15 +193,22 @@
 ```
 sys_user (1) ---- (N) engineer
     │
-    └── 通过 user_id 关联
+    └── 通过 user_id 关联（可选）
+
+engineer_role (1) ---- (N) engineer
+    │
+    └── 通过 role_id 关联
 
 engineer (1) ---- (N) work_order
+    │
     └── 通过 engineer_id 关联
 
 work_order (1) ---- (N) order_record
+    │
     └── 通过 order_id 关联
 
 engineer (1) ---- (N) schedule
+    │
     └── 通过 engineer_id 关联
 ```
 

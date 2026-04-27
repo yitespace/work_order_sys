@@ -142,16 +142,28 @@ export interface Engineer {
   phone: string
   wechat_openid?: string
   user_id?: number
+  role_id?: number
+  role_name?: string
+  role_code?: string
   status: number
   skill_tags?: string
-  role?: string
   created_at: string
   updated_at: string
+}
+
+export interface EngineerRole {
+  id: number
+  name: string
+  code: string
+  description?: string
+  level?: number
+  status?: number
 }
 
 export interface EngineerListParams {
   name?: string
   phone?: string
+  role_id?: number
   status?: number
   page?: number
   limit?: number
@@ -159,7 +171,7 @@ export interface EngineerListParams {
 
 // 获取工程师列表
 export function getEngineerList(params?: EngineerListParams) {
-  return get<{ list: Engineer[]; total: number }>('/engineers', params)
+  return get<{ list: Engineer[]; total: number }>('/engineers', params).then(res => res.data)
 }
 
 // 获取工程师详情
@@ -182,17 +194,23 @@ export function deleteEngineer(id: number) {
   return del(`/engineers/${id}`)
 }
 
+// ===== 工程师角色管理 API =====
 // 获取工程师角色列表
 export function getEngineerRoles() {
-  return get<{ list: Role[] }>('/engineers/roles')
+  return get<{ data: EngineerRole[] }>('/engineers/roles').then(res => res.data)
 }
 
-// 分配角色给工程师
-export function assignRoleToEngineer(id: number, role: string) {
-  return put(`/engineers/${id}/role`, { role })
+// 创建工程师角色
+export function createEngineerRole(data: Partial<EngineerRole>) {
+  return post('/engineers/roles', data)
 }
 
-// 获取工程师权限
-export function getEngineerPermissions(id: number) {
-  return get<{ id: number; name: string; role: string; skill_tags: string; status: number }>(`/engineers/${id}/permissions`)
+// 更新工程师角色
+export function updateEngineerRole(id: number, data: Partial<EngineerRole>) {
+  return put(`/engineers/roles/${id}`, data)
+}
+
+// 删除工程师角色
+export function deleteEngineerRole(id: number) {
+  return del(`/engineers/roles/${id}`)
 }

@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS `engineer` (
   `name` VARCHAR(50) NOT NULL COMMENT '姓名',
   `phone` VARCHAR(20) NOT NULL COMMENT '手机号',
   `wechat_openid` VARCHAR(100) UNIQUE COMMENT '微信 openid',
+  `role_id` INT COMMENT '工程师角色 ID',
   `status` TINYINT DEFAULT 1 COMMENT '状态：1-启用，0-禁用',
   `skill_tags` VARCHAR(255) COMMENT '技能标签，逗号分隔',
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -46,7 +47,37 @@ CREATE TABLE IF NOT EXISTS `engineer` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='接单工程师表';
 
 -- ============================================
--- 3. 工单表
+-- 3. 工程师角色表
+-- ============================================
+CREATE TABLE IF NOT EXISTS `engineer_role` (
+  `id` INT PRIMARY KEY AUTO_INCREMENT COMMENT '角色 ID',
+  `name` VARCHAR(50) NOT NULL COMMENT '角色名称',
+  `code` VARCHAR(50) NOT NULL UNIQUE COMMENT '角色编码',
+  `description` VARCHAR(255) COMMENT '角色描述',
+  `level` INT DEFAULT 1 COMMENT '角色等级（数字越大等级越高）',
+  `status` TINYINT DEFAULT 1 COMMENT '状态：1-启用，0-禁用',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='工程师角色表';
+
+-- 插入默认工程师角色
+INSERT INTO `engineer_role` (`name`, `code`, `description`, `level`, `status`)
+VALUES
+  ('初级工程师', 'junior', '初级工程师，可处理基础工单', 1, 1),
+  ('中级工程师', 'intermediate', '中级工程师，可处理复杂工单', 2, 1),
+  ('高级工程师', 'senior', '高级工程师，可处理所有工单并指导初级工程师', 3, 1)
+ON DUPLICATE KEY UPDATE `name`=`name`;
+
+-- 插入默认工程师数据
+INSERT INTO `engineer` (`name`, `phone`, `role_id`, `status`)
+VALUES
+  ('张工', '13800138001', 3, 1),
+  ('李工', '13800138002', 2, 1),
+  ('王工', '13800138003', 1, 1)
+ON DUPLICATE KEY UPDATE `name`=`name`;
+
+-- ============================================
+-- 4. 工单表
 -- ============================================
 CREATE TABLE IF NOT EXISTS `work_order` (
   `id` INT PRIMARY KEY AUTO_INCREMENT COMMENT '工单 ID',
@@ -69,7 +100,7 @@ CREATE TABLE IF NOT EXISTS `work_order` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='工单表';
 
 -- ============================================
--- 4. 处理记录表
+-- 5. 处理记录表
 -- ============================================
 CREATE TABLE IF NOT EXISTS `order_record` (
   `id` INT PRIMARY KEY AUTO_INCREMENT COMMENT '记录 ID',
@@ -83,7 +114,7 @@ CREATE TABLE IF NOT EXISTS `order_record` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='处理记录表';
 
 -- ============================================
--- 5. 排班表
+-- 6. 排班表
 -- ============================================
 CREATE TABLE IF NOT EXISTS `schedule` (
   `id` INT PRIMARY KEY AUTO_INCREMENT COMMENT '排班 ID',

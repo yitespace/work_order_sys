@@ -1,0 +1,32 @@
+{
+  "name": "work-order-miniprogram",
+  "version": "1.0.0",
+  "description": "工单系统接单工程师小程序",
+  "main": "main.js",
+  "scripts": {
+    "dev:mp-weixin": "uni -p mp-weixin",
+    "build:mp-weixin": "uni build -p mp-weixin"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-alpha-5000320260310001",
+    "@dcloudio/uni-app-plus": "3.0.0-alpha-5000320260310001",
+    "@dcloudio/uni-components": "3.0.0-alpha-5000320260310001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-alpha-5000320260310001",
+    "luch-request": "^3.0.9",
+    "pinia": "^2.1.7",
+    "pinia-plugin-persistedstate": "^3.2.1",
+    "uview-plus": "^3.1.38",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "^3.4.8",
+    "@dcloudio/uni-automator": "3.0.0-alpha-5000320260310001",
+    "@dcloudio/uni-cli-shared": "3.0.0-alpha-5000320260310001",
+    "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5000320260310001",
+    "@vue/runtime-core": "^3.5.13",
+    "sass": "^1.98.0",
+    "typescript": "~5.9.3",
+    "vite": "^5.4.11",
+    "vue-tsc": "^2.1.10"
+  }
+}

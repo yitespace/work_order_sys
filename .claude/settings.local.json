@@ -88,7 +88,21 @@
       "Bash(taskkill /F /PID 54704)",
       "Bash(taskkill /PID 54704 /F)",
       "Bash(taskkill /F /PID:54704)",
-      "Bash(cd /e/project/shengfuhe/work_order_sys1/server && node app.js)"
+      "Bash(cd /e/project/shengfuhe/work_order_sys1/server && node app.js)",
+      "Bash(cd:*)",
+      "mcp__ide__getDiagnostics",
+      "Bash(tasklist:*)",
+      "Bash(curl:*)",
+      "Bash(Get-Process -Name node -ErrorAction SilentlyContinue | Stop-Process -Force)",
+      "Bash(pkill:*)",
+      "Bash(taskkill:*)",
+      "Bash(node:*)",
+      "Bash(npm run:*)",
+      "Bash(rm:*)",
+      "Bash(npm view:*)",
+      "Bash(npm install:*)",
+      "Bash(ls:*)",
+      "Bash(echo:*)"
     ]
   }
 }
